@@ -1,10 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="88 96 1060 1060">
-  <title>蘸糖</title>
-  <style>
-    g { color: #df3024; }
-    @media (prefers-color-scheme: dark) { g { color: #ff6456; } }
-  </style>
-  <g fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="11">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="42 50 1152 1152">
+  <title>蘸糖 · 白色三横环徽</title>
+  <circle cx="618" cy="626" r="576" fill="#0b1722"/>
+  <g fill="#fafaf8" stroke="#fafaf8" stroke-linejoin="round" stroke-width="11">
     <path d="M323 411 L354 349 Q453 281 588 246 L530 329 Q434 358 350 439 Z"/>
     <path d="M593 245 L634 299 L496 565 Q431 595 369 639 Z"/>
     <path d="M314 749 L366 645 Q600 491 914 403 L945 426 L920 467 Q632 550 329 777 Z"/>
