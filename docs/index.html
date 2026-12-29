@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12171e"><meta name="description" content="为小牛 F400T 设计自己的车贴。切换整车与局部视角、编辑贴片轮廓、按实测尺寸导出 A4 裁剪纸样。">
+<title>蘸糖 · F400T 车贴设计室</title><link rel="stylesheet" href="studio/studio.css">
+<link rel="stylesheet" href="video.css"><link rel="icon" href="data:,"></head>
+<body>
+<header><div class="brand"><svg viewBox="65 70 1110 1110" width="44" fill="#df3024" aria-hidden="true"><path d="M323 411 L354 349 Q453 281 588 246 L530 329 Q434 358 350 439 Z"/><path d="M593 245 L634 299 L496 565 Q431 595 369 639 Z"/><path d="M314 749 L366 645 Q600 491 914 403 L945 426 L920 467 Q632 550 329 777 Z"/><path d="M125 541 C159 303 355 114 618 114 C853 114 1044 262 1104 498 L1062 524 C1010 314 831 160 618 160 C411 160 223 307 179 505 Z"/><path d="M177 720 C219 925 398 1089 621 1093 C841 1093 1020 946 1060 754 L1107 724 C1055 964 858 1138 621 1138 C368 1138 175 964 136 746 Z"/><path d="M119 561 L202 517 L200 554 L117 603 Z"/><path d="M117 624 L200 578 L198 612 L118 666 Z"/><path d="M120 684 L197 639 L195 675 L126 722 Z"/><path d="M1043 566 L1112 523 L1116 553 L1039 601 Z"/><path d="M1037 627 L1118 578 L1119 612 L1035 664 Z"/><path d="M1035 687 L1118 641 L1116 677 L1031 729 Z"/><path d="M629 263 Q750 253 831 330 L867 383 L805 396 Q747 320 670 319 Z"/><path d="M270 481 L317 440 L341 468 Q302 557 341 636 L314 694 Q237 617 270 481 Z"/><path d="M359 768 L383 727 Q534 853 704 769 Q836 696 838 526 L896 505 Q924 651 812 772 Q627 945 394 789 Z"/><path d="M595 628 L642 604 Q696 640 712 718 L664 745 Q657 677 595 628 Z"/><path d="M716 852 L733 833 L756 833 L865 992 L857 1010 L835 1019 Z"/></svg><b>F400T</b><span>蘸糖车贴设计室</span></div>
+<div class="tools"><button id="undo" title="撤销 ⌘Z" data-icon="undo" aria-label="撤销"></button><button id="redo" title="重做" data-icon="redo" aria-label="重做"></button><i></i><button id="file" data-icon="folder">方案</button><button id="preview" data-icon="eye">预览</button><button class="primary" id="print" data-icon="print">导出 A4</button></div></header>
+<main>
+<aside id="panel"><div class="asideTitle"><h2>贴片分区</h2><span id="count"></span></div><div id="zones"></div>
+<div class="add"><h3>添加贴片</h3><div class="shapes"><button id="pen" data-icon="pen">自由画片</button><button id="wedge" data-icon="tri">三角片</button><button id="blade" data-icon="blade">斜切片</button></div></div>
+<div class="grow"></div>
+<div id="basebox"><button id="measure" data-icon="ruler">实测尺寸</button><button id="help" title="操作说明" data-icon="help" aria-label="操作说明"></button></div>
+</aside>
+<section id="workspace">
+<div class="sub"><div id="modes"><button data-mode="bike" class="on">整车</button><button data-mode="duo">双视图</button><button data-mode="front">正面</button><button data-mode="side">侧面</button><button data-mode="seat">座桶</button><button data-mode="skirt">侧裙</button></div><div id="viewTools"><button id="play" title="整车展示与海报" data-icon="gallery">整车展示</button><button id="before" data-icon="compare">原贴对照</button></div></div>
+<div id="screen"><div id="faces"><button data-face="a">A 面</button><button data-face="b">B 面</button></div><div id="surface"></div><div id="legend"><b>前向聚锋</b><span>中轴白纹 / 双折 Z 形 / 灯侧三斜杠</span></div><div id="detailsBar" hidden><button data-zone="C"><span>中轴白纹</span></button><button data-zone="T"><span>灯侧三斜杠</span></button><button data-zone="B"><span>座桶环徽</span></button></div><div id="penbar" hidden><span id="npoints"></span><button id="backpoint">退一点</button><button id="cancel">取消</button><button id="finish">完成</button></div></div>
+<div id="deck"><button data-icon="minus" id="minus" aria-label="缩小"></button><button id="zoom" title="重置视角">100%</button><button id="plus" data-icon="plus" aria-label="放大"></button><button id="fit" data-icon="fit" title="复位视图" aria-label="复位视图"></button><span id="hint">点选贴片可编辑，拖动空白处平移</span><button data-icon="expand" id="full" aria-label="全屏" title="全屏"></button></div>
+</section>
+<aside id="edit"><div id="inspect"></div><div class="grow"></div><div id="tip">选择白片可移动、调色或修改轮廓。拖动画面空白处平移。打印前核对 50 mm 校准线。</div></aside>
+</main>
+<div id="notice" role="status"></div>
+<dialog id="modal"><div class="dialogtitle"><h2></h2><button data-icon="x" aria-label="关闭" id="close"></button></div><div id="details"></div></dialog>
+<input type="file" id="openFile" hidden accept=".json,application/json">
+<script src="video-config.js"></script>
+<script src="video.js"></script>
+<script src="studio/geometry.js"></script><script src="studio/paper.js"></script><script src="studio/views.js"></script><script src="studio/studio.js"></script>
+</body></html>
