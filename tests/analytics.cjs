@@ -25,6 +25,8 @@ async function test() {
         headers: { "Access-Control-Allow-Origin": "https://smalbox.github.io" },
       });
     }
+    if (/^https:\/\/(?:www\.youtube(?:-nocookie)?\.com|(?:player|www)\.bilibili\.com)\//.test(url))
+      return route.fulfill({ contentType: "text/html", body: "<html></html>" });
     if (!url.startsWith(base)) return route.abort();
     let name = url.slice(base.length).split(/[?#]/)[0];
     if (!name || name.endsWith("/")) name += "index.html";
@@ -108,6 +110,19 @@ async function test() {
   await flush();
   assert.equal(of("export_pdf").at(-1).phase, "failure");
   assert.equal(of("export_pdf").at(-1).reason, "render");
+  await p.click("#modal #close");
+  await p.click("#play");
+  assert.equal(await p.locator(".film-screen iframe").count(), 0);
+  assert.equal(await p.locator(".film-external a").count(), 2);
+  await p.click(".film-start");
+  assert.match(
+    await p.getAttribute(".film-screen iframe", "src"),
+    /^https:\/\/player\.bilibili\.com\/player\.html\?bvid=BV1K12KzfEca&.*t=0$/,
+  );
+  await p.click("button[data-provider=bilibili]");
+  await p.click("#close");
+  await p.waitForSelector(".film-screen iframe", { state: "detached" });
+  await p.waitForFunction(() => !window.dipSugar.status().pending, null, { timeout: 3000 });
   await p.goto(base + "gallery/");
   await p.click("[data-index='6']");
   await p.click("#next");
@@ -121,13 +136,50 @@ async function test() {
     of("download_click").map((x) => x.props.asset),
     ["poster", "sample_pdf"],
   );
-  assert.equal(of("video_request").length, 0);
+  assert.equal(of("video_request").length, 1);
+  assert.equal(await p.locator(".film-screen iframe").count(), 0);
+  assert.equal(
+    await p.getAttribute("a[data-provider=youtube]", "href"),
+    "https://www.youtube.com/watch?v=YB0FYcqej24",
+  );
+  await p.click("button[data-provider=youtube]");
+  await p.click('.chapter [data-at="54.5"]');
+  assert.equal(await p.locator(".chapter .current").getAttribute("data-at"), "54.5");
+  assert.match(
+    await p.getAttribute(".film-screen iframe", "src"),
+    /^https:\/\/www\.youtube-nocookie\.com\/embed\/YB0FYcqej24\?.*start=54$/,
+  );
+  await p.click("button[data-provider=bilibili]");
+  assert.match(await p.getAttribute(".film-screen iframe", "src"), /bvid=BV1K12KzfEca&.*t=54$/);
+  assert.equal(
+    await p.getAttribute("a[data-provider=bilibili]", "href"),
+    "https://www.bilibili.com/video/BV1K12KzfEca/?t=54",
+  );
+  for (const key of ["bilibili", "youtube"]) {
+    const [tab] = await Promise.all([p.waitForEvent("popup"), p.click("a[data-provider=" + key + "]")]);
+    await tab.close();
+  }
+  await p.waitForFunction(() => !window.dipSugar.status().pending, null, { timeout: 3000 });
+  assert.deepEqual(
+    of("video_request").map((e) => [e.page, e.props.platform, e.props.trigger]),
+    [
+      ["studio", "bilibili", "start"],
+      ["gallery", "youtube", "start"],
+      ["gallery", "youtube", "chapter"],
+      ["gallery", "bilibili", "switch"],
+    ],
+  );
+  assert.deepEqual(
+    of("video_outbound").map((e) => e.props.platform),
+    ["bilibili", "youtube"],
+  );
   assert.ok(captured.every((x) => x.vid && x.vid === captured[0].vid && x.site === "f400t"));
   assert.ok(!JSON.stringify(captured).includes("DO_NOT_SEND"));
   const before = captured.length;
   await p.click(".stats-entry");
   await p.click("#ds-settings [data-opt=off]");
   assert.equal(await p.evaluate(() => localStorage.getItem("dipsugar:v1:f400t")), null);
+  await p.click("button[data-provider=youtube]");
   await p.goto(base);
   await p.click("#preview");
   await flush();

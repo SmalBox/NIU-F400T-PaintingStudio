@@ -1,8 +1,11 @@
 const $ = s => document.querySelector(s);
 const box = $('#lightbox');
 const imgs = [...document.querySelectorAll('[data-index]')];
-const film = F400TFilm.mount($('#film'), '../assets/cover.webp');
 const chapters = [...document.querySelectorAll('.chapter button')];
+const film = F400TFilm.mount($('#film'), '../assets/cover.webp', at => {
+  chapters.forEach((item, i) => item.classList.toggle('current',
+    at !== null && at >= Number(item.dataset.at) && (!chapters[i+1] || at < Number(chapters[i+1].dataset.at))));
+});
 
 if (F400TFilm.available) {
   $('.nav a[href="#film"]').textContent = '短片';
@@ -11,8 +14,6 @@ if (F400TFilm.available) {
     b.onclick = () => {
       const at = Number(b.dataset.at);
       film.play(at, undefined, "chapter");
-      chapters.forEach((item, i) => item.classList.toggle('current',
-        at >= Number(item.dataset.at) && (!chapters[i+1] || at < Number(chapters[i+1].dataset.at))));
       $('#film').scrollIntoView({block: 'center'});
     };
   });
@@ -33,7 +34,6 @@ imgs.forEach((a, i) => a.onclick = e => {
   if (!box.showModal || e.ctrlKey || e.metaKey) return;
   e.preventDefault();
   film.cover();
-  chapters.forEach(item => item.classList.remove('current'));
   show(i);
   box.showModal();
   const n = Number(a.dataset.index);

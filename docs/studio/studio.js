@@ -4,6 +4,7 @@ if (F400TFilm.available) {
   const playButton = document.getElementById('play')
   playButton.dataset.icon = 'play'
   playButton.title = '宣传片与整车展示'
+  playButton.setAttribute("aria-label", playButton.title)
   playButton.textContent = '宣传片'
 }
 function openFilm() {
@@ -12,7 +13,7 @@ function openFilm() {
     return
   }
   $('#modal').classList.add('movie')
-  modal('前向聚锋 · 蘸糖','<div id="film-host"></div><a class="film-link" href="gallery/index.html">打开整车展示与海报 ↗</a>')
+  modal('前向聚锋 · 蘸糖','<div id="film-host"></div><a class="film-link" href="gallery/" target="_blank" rel="noopener">打开整车展示与海报 ↗</a>')
   F400TFilm.mount($('#film-host'),'assets/cover.webp')
 }
 const glyph={gallery:'M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',play:'M8 5v14l12-7Z',undo:'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12',redo:'m15 4 6 6-6 6m6-6H10a6 6 0 0 0 0 12',folder:'M2 6V4h8l3 3h9v13H2ZM2 10h20',eye:'M1 12Q12-3 23 12Q12 27 1 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',print:'M6 9V3h12v6M6 17H2V9h20v8h-4M6 14h12v7H6zM18 11.5h1',tri:'M3 20 20 4v16Z',blade:'M2 18 7 8l15-4-5 10Z',pen:'m14 3 7 7-3 9-15 2L5 6zM3 21l7-7m5-3a3 3 0 1 1-6 0 3 3 0 1 1 6 0',ruler:'M2 15 15 2l7 7L9 22ZM12 5l3 3M9 8l2 2M6 11l3 3',help:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M9 9c0-5 8-4 6 0-1 2-3 2-3 5M12 17v.1',compare:'M4 4h16v16H4zM12 2v20M6 7h6M6 10h6M6 13h6M6 16h6',minus:'M4 12h16',plus:'M4 12h16M12 4v16',fit:'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M9 9h6v6H9z',expand:'M3 10V3h7m4 0h7v7M3 14v7h7m11-7v7h-7',x:'M5 5l14 14M19 5 5 19'}

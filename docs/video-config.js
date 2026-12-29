@@ -1,6 +1,6 @@
-// 上传完成后填入公开的 BV 号和 YouTube 视频 ID，不需要密钥。
+// 使用公开视频编号，网站不保留分享链接中的来源参数。
 // 两项都留空时只显示海报和整车图。只填一项也可以使用。
 window.F400T_VIDEO = Object.freeze({
-  bilibili: "",
-  youtube: ""
+  bilibili: "BV1K12KzfEca",
+  youtube: "YB0FYcqej24"
 });

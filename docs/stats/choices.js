@@ -31,7 +31,7 @@
   dialog.innerHTML = `<div><button class="ds-close" aria-label="关闭统计设置">✕</button>
     <h2 id="ds-title">使用统计设置</h2>
     <p>设计室和整车展示共用设置。默认统计使用情况，帮助蘸糖了解常用视图和导出故障。退出统计不影响任何功能。</p>
-    <p><b>仅统计次数</b>　向蘸糖自建的 analytics.aibox.nl 发送页面与来源类别、功能、分区、导出格式、结果及耗时等。随机事件编号用于去重和关联结果，不保留访客编号。</p>
+    <p><b>仅统计次数</b>　向蘸糖自建的 analytics.aibox.nl 发送页面与来源类别、功能、分区、导出格式、结果及耗时，以及短片平台、播放入口与原站点击。随机事件编号用于去重和关联结果，不保留访客编号。</p>
     <p><b>允许站内去重</b>　额外在本机保存最长 30 天的随机站点标识，用于估算访客和访问次数。</p>
     <p>不上传文件、文件名、轮廓、实测数值、颜色、完整网址或输入内容。服务器处理连接信息，统计库不保存原始 IP。保留当天及过去 30 天的明细，每日汇总保留 400 天。</p>
     <p>可随时在设计室的「方案」或展示页底部更改。选择不参与会停止发送并清除本机统计标识，已收数据按原期限清理。</p>
@@ -107,7 +107,11 @@
     if (dialog.open) dialog.close();
   });
   window.f400tStats = Object.freeze({
-    track: (name, props) => sdk.track(name, props),
+    track(name, props) {
+      sdk.track(name, props);
+      // A player or an external link can take focus away from this page immediately.
+      if (name === "video_request" || name === "video_outbound") sdk.flush();
+    },
     start: (name, props) => sdk.start(name, props),
   });
 })();
