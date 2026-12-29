@@ -4,7 +4,7 @@ window.F400TFilm = (() => {
   const providers = [];
   if (/^BV[0-9A-Za-z]{10}$/.test(bilibili)) {
     providers.push({
-      label: "哔哩哔哩",
+      key: "bilibili", label: "哔哩哔哩",
       embed: seconds => "https://player.bilibili.com/player.html?bvid=" + bilibili +
         "&autoplay=1&danmaku=0&t=" + seconds,
       page: seconds => "https://www.bilibili.com/video/" + bilibili + "/?t=" + seconds
@@ -12,7 +12,7 @@ window.F400TFilm = (() => {
   }
   if (/^[a-zA-Z0-9_-]{11}$/.test(youtube)) {
     providers.push({
-      label: "YouTube",
+      key: "youtube", label: "YouTube",
       embed: seconds => "https://www.youtube-nocookie.com/embed/" + youtube +
         "?playsinline=1&autoplay=1&start=" + seconds,
       page: seconds => "https://www.youtube.com/watch?v=" + youtube + "&t=" + seconds + "s"
@@ -49,7 +49,7 @@ window.F400TFilm = (() => {
       }
     }
 
-    function play(at = 0, source = current) {
+    function play(at = 0, source = current, trigger = "start") {
       if (!source) return;
       current = source;
       time = Math.max(0, Math.floor(Number(at) || 0));
@@ -60,6 +60,7 @@ window.F400TFilm = (() => {
       frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
       frame.src = source.embed(time);
       screen.replaceChildren(frame);
+      window.f400tStats?.track("video_request", {platform: source.key, trigger});
       direct.href = source.page(time);
       direct.textContent = "在" + source.label + "观看 ↗";
       direct.hidden = false;
@@ -70,7 +71,7 @@ window.F400TFilm = (() => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = source.label;
-      button.onclick = () => play(time, source);
+      button.onclick = () => play(time, source, screen.querySelector("iframe") && source !== current ? "switch" : "start");
       buttons.push(button);
       choices.append(button);
     });

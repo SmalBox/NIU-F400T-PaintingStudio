@@ -10,7 +10,7 @@ if (F400TFilm.available) {
   document.querySelectorAll('[data-at]').forEach(b => {
     b.onclick = () => {
       const at = Number(b.dataset.at);
-      film.play(at);
+      film.play(at, undefined, "chapter");
       chapters.forEach((item, i) => item.classList.toggle('current',
         at >= Number(item.dataset.at) && (!chapters[i+1] || at < Number(chapters[i+1].dataset.at))));
       $('#film').scrollIntoView({block: 'center'});
@@ -36,6 +36,16 @@ imgs.forEach((a, i) => a.onclick = e => {
   chapters.forEach(item => item.classList.remove('current'));
   show(i);
   box.showModal();
+  const n = Number(a.dataset.index);
+  const category = n <= 5 ? "bike" : n <= 9 ? "seat" : n >= 11 ? "front" : "other";
+  window.f400tStats?.track("poster_open", {category});
+});
+document.addEventListener("click", e => {
+  const link = e.target.closest("a[download]");
+  if (!link || e.defaultPrevented) return;
+  const asset = link.href.endsWith(".pdf") ? "sample_pdf" :
+    /\/(both|side|front)\.webp$/.test(link.href) ? "comparison" : "poster";
+  window.f400tStats?.track("download_click", {asset});
 });
 $('#close').onclick = () => box.close();
 $('#prev').onclick = () => show(index-1);

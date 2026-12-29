@@ -119,6 +119,16 @@ function zoom(d,event){
  pan=pan.map((v,i)=>v+([x+w/2,y+h/2][i]-v-p[i])*(1-prev/z))
  scene()
 }
+// Only commit semantic edits. Never send coordinates, paint, text or real measurements.
+function markEdit(action,area=zone()){
+ window.f400tStats?.track('edit_apply',{action,area:area.toLowerCase()})
+}
+function moved(items){
+ return items.some(item=>item.p.some(([x,y],i)=>{
+  const pt=get(item.key).p[i]
+  return Math.abs(pt[0]-x)>1e-7||Math.abs(pt[1]-y)>1e-7
+ }))
+}
 function fromSelection(){return targets().map(o=>structuredClone(o))}
 function changes(items,key){
  let changes=new Map()
@@ -151,7 +161,11 @@ function updateItems(items,key='p',snap=true,quiet=false){
  for(let [k,value] of edits)get(k)[key]=value
  return true
 }
-function paint(key,value){if(updateItems(targets().map(o=>({...o,[key]:value})),key)){before=false;refresh()}}
+function paint(key,value){
+ const next=targets().map(o=>({...o,[key]:value}))
+ if(![...changes(next,key)].some(([k,v])=>get(k)[key]!==v))return
+ if(updateItems(next,key)){before=false;refresh();markEdit(key==='on'?'visibility':'color')}
+}
 function bounds(items){
  let [sx,sy]=mm(items[0].key[0])
  return dims(items.flatMap(o=>outline(o).map(([x,y])=>[x*sx,y*sy])))
@@ -190,7 +204,8 @@ function inspect(){
   if(!isFinite(n)||Math.abs(n)>1800||id[0]==='p'&&n<.1)return inspect()
   let a=id==='pw'?n/block.w:1,b=id==='ph'?n/block.h:1
   if(aspect)a=b=a*b
-  transform(fromSelection(),a,b,id==='dx'?n:0,id==='dy'?n:0)
+  const orig=fromSelection()
+  if(transform(orig,a,b,id==='dx'?n:0,id==='dy'?n:0)&&moved(orig))markEdit(id[0]==='p'?'resize':'move')
  }
  let ref=null
  $('#angle').oninput=e=>{
@@ -198,7 +213,7 @@ function inspect(){
   let ok=transform(ref,1,1,0,0,+e.target.value,true)
   $('#degrees').textContent=ok?e.target.value+'°':'超出分区'
  }
- $('#angle').onchange=()=>refresh()
+ $('#angle').onchange=()=>{if(ref&&moved(ref))markEdit('rotate');refresh()}
  $('#show').onchange=e=>paint('on',e.target.checked)
  $('#paint').onchange=e=>paint('fill',e.target.value.toUpperCase())
 }
@@ -239,20 +254,24 @@ surface.onpointermove=e=>{
  }
  scene()
 }
-surface.onpointercancel=surface.onpointerup=()=>{if(!drag)return;drag=null;refresh()}
+surface.onpointercancel=surface.onpointerup=()=>{
+ if(!drag)return
+ if(drag.begun&&moved(drag.orig))markEdit(drag.vertex==null?'move':'vertex',drag.orig[0].key[0])
+ drag=null;refresh()
+}
 surface.onwheel=e=>{if(Math.abs(e.deltaY)<1)return;e.preventDefault();zoom(e.deltaY>0?.89:1.12,e)}
 function resultBlob(data,file,type){
  const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a')
  a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 
-function addNew(p,ops=''){
+function addNew(p,ops='',action='draw'){
  let id=zone(),k=id+(1+Math.max(...cur().map(o=>+masterKey(o.key).slice(1))))+(isB(sel)?'b':'')
  if(design.list.length>475)return msg('请先移除多余贴片。')
  let o={key:k,name:'自定义',p,ops,fill:pick().fill,on:true}
  const m=paired(id)?{...o,key:twin(k),p:twinPath(id,p),on:design.links}:null
  if(!acceptable(o)||m&&!acceptable(m))return msg('轮廓超出分区或发生交叉，请重新勾边。')
- snapshot();design.list.push(o);if(m)design.list.push(m);drawing=null;select(k,true)
+ snapshot();design.list.push(o);if(m)design.list.push(m);drawing=null;select(k,true);markEdit(action,id)
 }
 function finishDraw(){if(drawing?.length>=3)addNew(drawing)}
 function startDraw(){
@@ -266,7 +285,7 @@ function addShape(type){
  if(type==='dupe'){
   for(let sign of [1,-1,.3,-.3,0]){
    let p=o.p.map(([x,y])=>[x+(zone()==='B'?2:7)*sign/u,y+(zone()==='B'?2:8)*sign/v])
-   if(acceptable({...o,p}))return addNew(p,o.ops)
+   if(acceptable({...o,p}))return addNew(p,o.ops,'duplicate')
   }
   return
  }
@@ -280,8 +299,10 @@ function togglePreview(){
  if(preview){wasMode={mode,z,pan};mode='bike';resetView()}else{mode=wasMode?.mode||'bike';z=wasMode?.z||1;pan=wasMode?.pan||[0,0]}
  document.body.classList.toggle('preview',preview);before=false;drawing=null
  $('#preview').innerHTML=icon(preview?'pen':'eye')+(preview?'编辑':'预览');scene()
+ if(preview)window.f400tStats?.track('preview_open')
 }
 function restore(){
+ const removed=targets().some(o=>!original(o.key)),area=zone()
  snapshot()
  const keys=new Set(targets().map(o=>o.key))
  for(let k of [...keys])if(twin(k)&&(design.links||!original(k)))keys.add(twin(k))
@@ -289,6 +310,7 @@ function restore(){
  for(let k of keys)if(original(k))Object.assign(get(k),structuredClone(original(k)))
  if(!pick())sel=zone()+'1'+(isB(sel)?'b':'')
  editing=false;refresh()
+ if(removed)markEdit('delete',area)
 }
 function modal(title,content){$('.dialogtitle h2').textContent=title;$('#details').innerHTML=content;$('#modal').showModal()}
 function closePopup(){$('#modal').close()}
@@ -307,7 +329,7 @@ function changeDims(reset){
   const val=structuredClone(design)
   val.measure=reset?structuredClone(anchors):Object.fromEntries(groups.filter(g=>g.ends).map(g=>[g.id,[$('#a'+g.id).valueAsNumber,g.two?$('#b'+g.id).valueAsNumber:0]]))
   for(let id in guide)val.refs[id]=reset?0:Number($('#ref'+id).value)
-  const next=checked(val);snapshot();design=next;refresh();closePopup();msg('标定已更新')
+  const next=checked(val);snapshot();design=next;refresh();closePopup();msg('标定已更新');if(!reset)window.f400tStats?.track('measure_save')
  }catch(e){alert(e.message)}
 }
 function paper(single=false){
@@ -317,6 +339,7 @@ function paper(single=false){
  const ids=[...new Set(avail.map(o=>o.key[0]))]
  const grid=single?'<p>已选 '+tag(sel)+(bundle?' 所在分区':'')+'，仅输出当前选区。</p>':'<div class="grid"><button id="all" class="line-btn">全选可见片</button><button id="clear" class="line-btn">取消全选</button></div><div class="printlist">'+ids.map(id=>'<label class="opt"><input type="checkbox" data-area="'+id+'" checked>'+zoneName[id]+(pending(design,id)?'*':'')+'<small>'+bytes(id)+'</small></label>').join('')+'</div>'
  modal('导出 A4 纸样',grid+'<label class="opt"><input type="checkbox" checked id="layout">保留环徽、座桶 Z、中轴各段和三斜杠的组内间距</label><div id="paperSummary"></div><p class="tiny">轮廓按正面朝上排布。A、B 表示两侧，零件编号对应设计室。按实际大小 100% 打印，用尺核对 50 mm 校准线。保留间距时，组名后的数字为片数。取消勾选可把每片单独排版。</p><button class="primary" id="pdf">下载 A4 纸样</button><button class="line-btn" id="readjust">先核对实测尺寸</button>')
+ window.f400tStats?.track('a4_dialog_open',{scope:single?'single':'selection'})
  let current=()=>avail.filter(o=>single||$('[data-area="'+o.key[0]+'"]').checked)
  function update(){
   let l=current(),uncal=[...new Set(l.map(o=>reference(o.key[0])).filter(id=>id&&!design.refs[id]))]
@@ -327,30 +350,56 @@ function paper(single=false){
  if(!single)for(let id of ['all','clear'])$('#'+id).onclick=()=>{$$('[data-area]').forEach(b=>b.checked=id==='all');update()}
  $('#readjust').onclick=()=>{closePopup();measures()}
  $('#pdf').onclick=()=>{
+  const desired=current(),button=$('#pdf')
+  if(!desired.length||button.disabled)return
+  button.disabled=true
+  const scope=single?'single':desired.length===avail.length?'all':'selection'
+  const job=window.f400tStats?.start('export_pdf',{format:'pdf',scope})
   try{
-   const desired=current(),pdf=exportPdf(design,desired.map(o=>o.key),$('#layout').checked)
+   const pdf=exportPdf(design,desired.map(o=>o.key),$('#layout').checked)
+   if(!pdf?.pdf?.startsWith('%PDF-')||!(pdf.pages>0))throw Error('纸样生成失败，请检查选区。')
+   const pages=pdf.pages===1?'1':pdf.pages<=4?'2_4':pdf.pages<=8?'5_8':'9_plus'
+   job?.success({pages})
    resultBlob(pdf.pdf,'F400T_'+(single?zoneName[zone()]:'前向聚锋')+'_A4.pdf','application/pdf')
    closePopup();msg('已生成 '+pdf.pages+' 页，共 '+pdf.count+' 片。'+(pdf.tiles?'超长片按十字重叠 10 mm。':'请按 100% 打印。'))
-  }catch(e){alert(e.message)}
+  }catch(e){job?.fail('render');button.disabled=false;alert(e.message)}
  }
  update()
 }
-function fileMenu(){modal('管理方案','<p>修改自动保存在此浏览器。导出方案文件可以换设备继续编辑。</p><button id="save" class="primary">保存方案文件 · JSON</button><button class="line-btn" id="load">打开方案文件</button><button class="line-btn" id="image">导出当前效果图 · PNG</button><button id="standard" class="line-btn">恢复前向聚锋整车涂装</button><button id="blank">隐藏全部贴片</button><button id="info">使用说明</button>')}
+function fileMenu(){modal('管理方案','<p>修改自动保存在此浏览器。导出方案文件可以换设备继续编辑。</p><button id="save" class="primary">保存方案文件 · JSON</button><button class="line-btn" id="load">打开方案文件</button><button class="line-btn" id="image">导出当前效果图 · PNG</button><button id="standard" class="line-btn">恢复前向聚锋整车涂装</button><button id="blank">隐藏全部贴片</button><button id="info">使用说明</button>'+(window.f400tStats?'<button data-stats-settings>统计设置</button>':''))}
 function help(){
  modal('使用说明','<p><b>点选白片</b><br>从整车进入对应分区，点选白片或片号。拖住白片移动，选「编辑顶点」后拖动白点修改轮廓，蓝点控制弧度。「放大选区」适合调整环徽细线。方向键微调 0.5 mm，按住 Shift 移动 2 mm。</p><p><b>联动与分组</b><br>座桶环徽默认整组选择。点选片号可单改某一笔。正面、侧面与双视图共用一套贴片。双视图中可直接点选侧图远侧的 Z 字或灯眉，在正面调整，侧图保持当前角度。中央透镜和上方两条细灯带属于车体，三道斜杠可独立编辑。请在实车上核对贴片与灯口的距离，B 面以镜像示意。左右联动时同步对应片，关闭后两面独立。正面中轴已按每块白片拆分。预览隐藏编辑手柄。</p><p><b>比例与裁切</b><br>所有视图均为设计效果图，切换视角不改变纸样尺寸。点「实测尺寸」核对十一项车头数据并补录座桶、侧裙、灯侧。未标定部位用参考比例，带星号的纸样仅供试贴。双面导出会保持 Z 和徽章正向，切勿再次镜像。跨页沿十字对齐，重叠 10 mm。</p><p class="tiny">纸样为平面近似，先用普通纸核对折角。自绘时请避开车灯、接缝和活动件。宣传片展示初始方案，修改后的设计用预览查看。</p>')
 }
-async function imageExport(){
- closePopup()
+function saveDesign(){
+ const job=window.f400tStats?.start('export_json',{format:'json'})
  try{
-  const prev=preview;preview=true;scene()
-  const svg=$('#surface svg').cloneNode(true)
-  preview=prev;scene()
+  const data=JSON.stringify(design)
+  job?.success()
+  resultBlob(data,'F400T_蘸糖涂装.json','application/json');closePopup()
+ }catch{job?.fail('encode');msg('方案导出失败，请重试。')}
+}
+let exportingImage=false
+async function imageExport(){
+ if(exportingImage)return
+ closePopup()
+ exportingImage=true
+ const job=window.f400tStats?.start('export_png',{format:'png'})
+ let failure='render'
+ try{
+  const prev=preview
+  let svg
+  try{preview=true;scene();svg=$('#surface svg').cloneNode(true)}
+  finally{preview=prev;scene()}
   const vb=svg.viewBox.baseVal,w=2400,h=Math.round(w*vb.height/vb.width)
   svg.removeAttribute('style');svg.setAttribute('width',w);svg.setAttribute('height',h)
   for(let im of svg.querySelectorAll('image')){
    let f=im.getAttribute('href')
    if(!f.startsWith('data:')){
-    let response=await fetch(f);let blob=await response.blob()
+    failure='network'
+    const response=await fetch(f)
+    if(!response.ok)throw Error()
+    const blob=await response.blob()
+    failure='render'
     const url=await new Promise((resolve,reject)=>{let a=new FileReader();a.onload=()=>resolve(a.result);a.onerror=reject;a.readAsDataURL(blob)})
     im.setAttribute('href',url)
    }
@@ -360,15 +409,25 @@ async function imageExport(){
   await el.decode()
   let c=document.createElement('canvas');c.width=w;c.height=h
   let ctx=c.getContext('2d');ctx.fillStyle='#101825';ctx.fillRect(0,0,w,h);ctx.drawImage(el,0,0)
-  c.toBlob(b=>{if(b)resultBlob(b,'F400T_涂装预览.png','image/png')},'image/png')
- }catch{msg('图片导出失败，请通过网站或本地 HTTP 服务打开设计室后重试。')}
+  failure='encode'
+  const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'))
+  if(!blob?.size)throw Error()
+  job?.success()
+  resultBlob(blob,'F400T_涂装预览.png','image/png')
+ }catch{job?.fail(failure);msg('图片导出失败，请通过网站或本地 HTTP 服务打开设计室后重试。')}
+ finally{exportingImage=false}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return
  const k=b.id,d=b.dataset
  if(d.zone)return goZone(d.zone)
  if(d.pick)return select(d.pick,false)
- if(d.mode)return changeMode(d.mode)
+ if(d.mode){
+  const prior=mode
+  changeMode(d.mode)
+  if(mode!==prior)window.f400tStats?.track('view_change',{view:mode})
+  return
+ }
  if(d.face)return switchSide(d.face==='b')
  if(d.fill)return paint('fill',d.fill)
  const actions={
@@ -382,7 +441,7 @@ document.addEventListener('click',e=>{
  blade:()=>addShape(k),wedge:()=>addShape(k),dupe:()=>addShape(k),
  group:()=>select(sel,false,!bundle),focus:()=>select(sel,editing,bundle,true),
  nodes:()=>{if(!pick().on){snapshot();pick().on=true}select(sel,!editing||mode==='bike',false,!editing&&z<1.7)},
- restore,help,info:help,file:fileMenu,image:imageExport,close:closePopup,save:()=>{resultBlob(JSON.stringify(design),'F400T_蘸糖涂装.json','application/json');closePopup()},
+ restore,help,info:help,file:fileMenu,image:imageExport,close:closePopup,save:saveDesign,
  load:()=>$('#openFile').click(),standard:()=>{snapshot();design=initial();faceB=false;sel='Z1';resetView();mode='bike';bundle=editing=before=false;drawing=null;refresh();closePopup()},
  blank:()=>{snapshot();design.list.forEach(o=>o.on=false);editing=false;before=false;drawing=null;refresh();closePopup();msg('已隐藏全部贴片，可以从空白车壳开始设计。')}
  }
@@ -391,9 +450,16 @@ document.addEventListener('click',e=>{
 $('#modal').onclose=()=>{if(!$('#modal').open){$('#modal').classList.remove('movie');$('#details').replaceChildren()}}
 $('#openFile').onchange=async e=>{
  let f=e.target.files[0];if(!f)return
- try{if(f.size>2000000)throw Error('文件过大');const next=checked(JSON.parse(await f.text()));snapshot();design=next;closePopup();sel='Z1';mode='bike';faceB=before=bundle=editing=false;drawing=null;resetView();refresh();msg('已打开方案')}catch(err){alert('无法读取方案。'+err.message)}
+ try{if(f.size>2000000)throw Error('文件过大');const next=checked(JSON.parse(await f.text()));snapshot();design=next;closePopup();sel='Z1';mode='bike';faceB=before=bundle=editing=false;drawing=null;resetView();refresh();msg('已打开方案');window.f400tStats?.track('import_done')}catch(err){alert('无法读取方案。'+err.message)}
  e.target.value=''
 }
+let keyMove=null
+function finishKeyMove(){
+ if(keyMove)markEdit('move',keyMove)
+ keyMove=null
+}
+window.addEventListener('blur',finishKeyMove)
+document.addEventListener('keyup',e=>{if(e.key.startsWith('Arrow'))finishKeyMove()})
 document.addEventListener('keydown',e=>{
  if(e.target.matches('input')||$('#modal').open)return
  if(e.key==='Escape'){drawing=null;editing=false;if(preview)togglePreview();refresh()}
@@ -401,7 +467,7 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?historyStep(redo,undo):historyStep(undo,redo)}
  if(!drawing&&!before&&!preview&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key.startsWith('Arrow')){
   let amt=e.shiftKey?2:.5;e.preventDefault()
-  transform(fromSelection(),1,1,e.key==='ArrowLeft'?-amt:e.key==='ArrowRight'?amt:0,e.key==='ArrowUp'?-amt:e.key==='ArrowDown'?amt:0)
+  if(transform(fromSelection(),1,1,e.key==='ArrowLeft'?-amt:e.key==='ArrowRight'?amt:0,e.key==='ArrowUp'?-amt:e.key==='ArrowDown'?amt:0))keyMove=zone()
  }
 })
 window.addEventListener('resize',scene)
