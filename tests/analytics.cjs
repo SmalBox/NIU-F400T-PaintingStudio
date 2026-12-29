@@ -46,13 +46,12 @@ async function test() {
       await p.screenshot({ path: path.join(process.env.PREVIEW_DIR, name + ".png") });
   };
   await p.goto(base + "?private=DO_NOT_SEND#duo");
-  await p.waitForSelector("#ds-invite");
-  await snap("consent");
-  await p.click("#preview");
-  await p.click("#preview");
-  await flush();
-  assert.equal(captured.length, 0);
-  await p.click("#ds-invite [data-opt=site]");
+  await p.waitForFunction(() => window.dipSugar?.status().receivedAt > 0);
+  assert.equal(await p.locator("#ds-invite, #ds-settings[open]").count(), 0);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].events[0].page, "studio");
+  assert.ok(captured[0].vid);
+  await snap("studio");
   await p.click("[data-mode=side]");
   await p.click("[data-mode=side]");
   await p.click("#preview");
@@ -133,26 +132,60 @@ async function test() {
   await p.click("#preview");
   await flush();
   assert.equal(captured.length, before);
+  assert.equal(await p.evaluate(() => dipSugar.status().pending), false);
   await p.click("#file");
   await p.click("#details [data-stats-settings]");
   await p.click("#ds-settings [data-opt=counts]");
   await flush();
   assert.equal(captured.at(-1).vid, undefined);
   await p.setViewportSize({ width: 390, height: 840 });
-  await p.evaluate(() => localStorage.removeItem("f400t:stats:v1"));
   await p.reload();
-  await p.waitForSelector("#ds-invite");
-  await snap("consentMobile");
+  await p.waitForFunction(() => window.dipSugar?.status().receivedAt > 0);
+  assert.equal(await p.locator("#ds-invite, #ds-settings[open]").count(), 0);
+  assert.equal(captured.at(-1).vid, undefined);
+  await snap("studioMobile");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-  await p.click("#ds-invite [data-stats-settings]");
+  await p.click("#file");
+  await p.click("#details [data-stats-settings]");
+  assert.match(await p.locator(".ds-status").innerText(), /服务器最近确认/);
   await p.click("#ds-settings [data-opt=off]");
-  await ctx.route("**/stats/sdk.js", (r) => r.abort());
+  for (const signal of ["doNotTrack", "globalPrivacyControl"]) {
+    await p.evaluate(() => localStorage.removeItem("f400t:stats:v1"));
+    const q = await ctx.newPage();
+    await q.addInitScript(
+      (name) => Object.defineProperty(navigator, name, { get: () => (name === "doNotTrack" ? "1" : true) }),
+      signal,
+    );
+    const start = captured.length;
+    for (const route of ["gallery/", "index.html"]) {
+      await q.goto(base + route);
+      await q.waitForFunction(() => window.dipSugar?.status().receivedAt > 0);
+      assert.equal(await q.locator("#ds-invite, #ds-settings[open]").count(), 0);
+      assert.equal(await q.evaluate(() => localStorage.getItem("dipsugar:v1:f400t")), null);
+      assert.equal(captured.at(-1).vid, undefined);
+    }
+    assert.deepEqual(
+      captured.slice(start).flatMap((x) => x.events.map((e) => e.page)),
+      ["gallery", "studio"],
+    );
+    await q.click("#file");
+    await q.click("#details [data-stats-settings]");
+    assert.equal(await q.isDisabled("#ds-settings [data-opt=site]"), true);
+    await q.click("#ds-settings [data-opt=off]");
+    const stopped = captured.length;
+    await q.goto(base + "gallery/");
+    await q.evaluate(() => dipSugar.flush());
+    assert.equal(stopped, captured.length);
+    await q.close();
+    await p.bringToFront();
+  }
+  await ctx.route("**/stats/sdk.js*", (r) => r.abort());
   await p.reload();
   await p.click("#print");
   await download("#pdf");
   assert.deepEqual(issues, []);
   console.log(
-    "PASS studio/gallery, consent, opt-out, aggregation, export errors and offline PDF",
+    "PASS studio/gallery, default reporting, DNT, GPC, opt-out, aggregation, export errors and offline PDF",
     all().length,
     "events",
   );

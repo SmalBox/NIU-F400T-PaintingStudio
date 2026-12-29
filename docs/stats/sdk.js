@@ -28,6 +28,9 @@
     timer,
     active,
     resumeAt = 0;
+  // Expose only delivery state. Never include the payload, site ID or visitor ID.
+  let receivedAt = 0,
+    lastError = "";
   const id = () =>
     Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
   function visitor() {
@@ -109,7 +112,12 @@
           body: JSON.stringify(payload),
           signal: active.signal,
         });
-        if (res.status === 422 && sent.length > 1 && generation === gen) {
+        if (generation !== gen) return;
+        if (res.status === 204) {
+          receivedAt = Date.now();
+          lastError = "";
+        } else lastError = String(res.status);
+        if (res.status === 422 && sent.length > 1) {
           // The collector atomically rejected the batch. Isolate bad events once.
           for (const item of sent) item.isolate = true;
           buffer = sent.concat(buffer).slice(0, 50);
@@ -122,6 +130,7 @@
         clearTimeout(timeout);
       }
     } catch {
+      if (generation === gen) lastError = "network";
     } finally {
       busy = false;
       active = undefined;
@@ -148,7 +157,7 @@
       const event = { eid: id(), page, name, props: { ...props }, ...extra };
       if (buffer.length >= 50) buffer.shift();
       buffer.push({ event, retries: 0, time: Date.now() });
-      if (buffer.length === 1) schedule(5000);
+      if (buffer.length === 1) schedule(name === "page_view" ? 0 : 5000);
       if (buffer.length >= 10) flush();
       return true;
     } catch {}
@@ -165,6 +174,8 @@
     if (buffer.some((x) => x.event.name === "page_view" && x.event.page === page && !x.retries))
       viewed = false;
     generation++;
+    lastError = "";
+    if (next === "off") receivedAt = 0;
     resumeAt = 0;
     active?.abort();
     clearTimeout(timer);
@@ -217,6 +228,7 @@
     start,
     configure,
     flush,
+    status: () => ({ receivedAt, error: lastError, pending: mode !== "off" && (busy || !!buffer.length) }),
     page(next) {
       if (valid(next) && next !== page) {
         page = next;

@@ -1,23 +1,6 @@
-#ds-invite[hidden],
 .stats-entry[hidden] {
   display: none !important;
 }
-#ds-invite {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 8px 14px;
-  color: #e7eef6;
-  font:
-    13px / 1.55 system-ui,
-    sans-serif;
-  background: #172330;
-  position: relative;
-  z-index: 2;
-}
-#ds-invite button,
 #ds-settings button {
   font: inherit;
   cursor: pointer;
@@ -29,20 +12,10 @@
   border: 1px solid #71808e;
   white-space: nowrap;
 }
-#ds-invite [data-stats-settings] {
-  border: 0;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: #fff;
-  padding: 0 4px;
-}
 .ds-options {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
-}
-#ds-invite .ds-options button:hover {
-  background: #34475a;
 }
 #ds-settings {
   box-sizing: border-box;
@@ -86,18 +59,14 @@
 #ds-settings button:disabled {
   opacity: 0.5;
 }
-@media (min-width: 961px) {
-  body:has(> #ds-invite) > main {
-    height: calc(100dvh - 72px - var(--stats-height, 0px));
-  }
+.ds-status {
+  background: #eff4f7;
+  padding: 9px 11px;
+  border-radius: 7px;
+  color: #455462;
+  font-size: 13px;
 }
 @media (max-width: 720px) {
-  #ds-invite {
-    gap: 4px;
-    font-size: 12px;
-    text-align: center;
-  }
-  #ds-invite button,
   #ds-settings button {
     padding: 5px 8px;
   }
