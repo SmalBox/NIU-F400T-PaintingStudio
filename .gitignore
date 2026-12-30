@@ -14,6 +14,13 @@ dist/
 coverage/
 __pycache__/
 
+# Local browser checks and preview screenshots
+/test-results/
+/playwright-report/
+/blob-report/
+/tests/previews/
+/.playwright-mcp/
+
 # Local credentials and drafts
 .env
 .env.*
